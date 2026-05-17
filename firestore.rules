@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // -------------------------------------------------------------------------
+    // GLOBALS & PRIMITIVES
+    // -------------------------------------------------------------------------
+    
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) { 
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+    
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    
+    // Note: In a real high-scale app, we might use a dedicated 'admins' collection 
+    // to avoid recursive get() calls on the 'users' collection for every admin check.
+    function isAdmin() { 
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.adm == true;
+    }
+
+    // -------------------------------------------------------------------------
+    // SCHEMA VALIDATORS
+    // -------------------------------------------------------------------------
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'nome', 'email', 'roles', 'onboardingCompleto']) &&
+             data.uid is string && data.uid.size() <= 128 &&
+             data.nome is string && data.nome.size() >= 2 && data.nome.size() <= 100 &&
+             data.email is string && data.email.matches('^[^@]+@[^@]+\\.[^@]+$') &&
+             data.roles is map &&
+             data.roles.atleta is bool &&
+             data.roles.diretor is bool &&
+             data.roles.adm is bool &&
+             data.onboardingCompleto is bool &&
+             // Bound check for other fields if present
+             (!('telefone' in data) || (data.telefone is string && data.telefone.size() <= 30)) &&
+             (!('matricula' in data) || (data.matricula is string && data.matricula.size() <= 30)) &&
+             (!('pontos' in data) || (data.pontos is number && data.pontos >= 0)) &&
+             (!('badge' in data) || (data.badge is string && data.badge.size() <= 20));
+    }
+
+    // -------------------------------------------------------------------------
+    // COLLECTIONS
+    // -------------------------------------------------------------------------
+
+    match /users/{userId} {
+      // Path variable hardening
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin());
+      
+      // List hardening: Prevent blanket scrapes. 
+      // Athletes can only query themselves. Admins can see all.
+      allow list: if isSignedIn() && (isAdmin() || (resource.data.uid == request.auth.uid));
+      
+      allow create: if isOwner(userId) && 
+                      isValidUser(incoming()) && 
+                      incoming().uid == userId &&
+                      incoming().roles.adm == false && // First user logic would be handled by manual admin promo
+                      incoming().criadoEm == request.time;
+      
+      allow update: if isSignedIn() && (
+        // Action: User Update Profile
+        (isOwner(userId) && 
+         isValidUser(incoming()) && 
+         incoming().uid == userId &&
+         incoming().roles == existing().roles && // CANNOT SELF-PROMOTE
+         incoming().pontos == existing().pontos && // CANNOT GRANT OWN POINTS
+         incoming().badge == existing().badge &&
+         incoming().diff(existing()).affectedKeys().hasOnly([
+           'nome', 'telefone', 'matricula', 'curso', 'periodo', 'categoriaEsportiva', 
+           'modalidadesInteresse', 'onboardingCompleto', 'avatar', 'atualizadoEm'
+         ]) &&
+         incoming().atualizadoEm == request.time) ||
+        
+        // Action: Admin Action
+        (isAdmin() && 
+         isValidUser(incoming()) && 
+         incoming().atualizadoEm == request.time)
+      );
+      
+      // Delete is restricted to Admins for safety
+      allow delete: if isAdmin();
+    }
+  }
+}

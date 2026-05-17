@@ -1,0 +1,41 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Athlete/Director/Admin profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "nome": { "type": "string" },
+        "email": { "type": "string" },
+        "telefone": { "type": "string" },
+        "matricula": { "type": "string" },
+        "curso": { "type": "string" },
+        "periodo": { "type": "string" },
+        "categoriaEsportiva": { "type": "string" },
+        "roles": { "type": "object" },
+        "modalidadesInteresse": { "type": "array" },
+        "modalidades": { "type": "array" },
+        "diretoriasModalidades": { "type": "array" },
+        "diretoriasAdministrativas": { "type": "array" },
+        "onboardingCompleto": { "type": "boolean" },
+        "pontos": { "type": "number" },
+        "presencas": { "type": "number" },
+        "faltas": { "type": "number" },
+        "justificadas": { "type": "number" },
+        "badge": { "type": "string" },
+        "ativo": { "type": "boolean" },
+        "avatar": { "type": "string" },
+        "criadoEm": { "type": "string", "format": "date-time" },
+        "atualizadoEm": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "nome", "email", "roles"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles indexed by UID"
+    }
+  }
+}

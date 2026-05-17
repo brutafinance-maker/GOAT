@@ -1,0 +1,8 @@
+{
+  "name": "GOAT - Atlética BrutaMed",
+  "description": "Plataforma oficial da Atlética BrutaMed - Medicina do Oeste do Pará. Gestão de modalidades, eventos, loja e muito mais.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
